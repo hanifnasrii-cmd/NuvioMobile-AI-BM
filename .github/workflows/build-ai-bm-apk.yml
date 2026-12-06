@@ -1,0 +1,53 @@
+name: Build NuvioMobile AI BM APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build & Publish NuvioMobile-AI-BM APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare local.properties
+        run: touch local.properties
+
+      - name: Build Full Debug APK
+        run: ./gradlew :androidApp:assembleFullDebug -Pnuvio.android.distribution=full -Pnuvio.ios.distribution=appstore --stacktrace
+
+      - name: Rename APK for direct download
+        run: cp androidApp/build/outputs/apk/full/debug/androidApp-full-debug.apk NuvioMobile-AI-BM.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: NuvioMobile-AI-BM-APK
+          path: NuvioMobile-AI-BM.apk
+          retention-days: 14
+
+      - name: Publish GitHub Release with direct 1-tap APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ai-bm-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" NuvioMobile-AI-BM.apk \
+            --title "NuvioMobile AI Bahasa Melayu (Build #${GITHUB_RUN_NUMBER})" \
+            --notes "Native AI Bahasa Melayu subtitle translation on ANY clicked subtitle track with real smooth progress popup and position-first fast translation." \
+            --latest
